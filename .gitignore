@@ -1,0 +1,33 @@
+# Entorno y secretos (PROHIBIDO subir al repositorio)
+.env
+.env.*
+!.env.example
+
+# Terraform state y variables sensibles
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+.terraform/
+.terraform.lock.hcl
+
+# Python y pruebas
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDEs y Sistema Operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Volúmenes locales temporales
+pgdata/
+n8n_data/
