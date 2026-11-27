@@ -1,0 +1,87 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: clinica_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clinica_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-clinica_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-clinica_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./sql/seed_tarifario.sql:/docker-entrypoint-initdb.d/02_seed_tarifario.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clinica_user} -d ${POSTGRES_DB:-clinica_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - clinica_net
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: clinica_api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clinica_user}:${POSTGRES_PASSWORD:-clinica_pass}@db:5432/${POSTGRES_DB:-clinica_db}
+      N8N_ALERT_WEBHOOK_URL: http://n8n:5678/webhook/alerta-urgencia
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - clinica_net
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.web
+    container_name: clinica_web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      API_BASE_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+    networks:
+      - clinica_net
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: clinica_n8n
+    restart: unless-stopped
+    environment:
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
+      - GENERIC_TIMEZONE=America/Lima
+      - TZ=America/Lima
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/files/workflows:ro
+    depends_on:
+      - api
+    networks:
+      - clinica_net
+
+volumes:
+  pgdata:
+  n8n_data:
+
+networks:
+  clinica_net:
+    driver: bridge

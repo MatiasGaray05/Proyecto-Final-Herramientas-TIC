@@ -1,0 +1,23 @@
+# Backend API y validación
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.0
+python-dotenv==1.0.1
+httpx==0.28.1
+
+# Base de datos PostgreSQL
+psycopg[binary]==3.2.3
+SQLAlchemy==2.0.36
+
+# Proveedores de IA (usar el proveedor acordado en AI_PROVIDER)
+openai==1.58.1
+groq==0.13.1
+
+# Interfaz web
+streamlit==1.41.1
+pandas==2.2.3
+
+# Pruebas automatizadas
+pytest==8.3.4
+pytest-cov==6.0.0
