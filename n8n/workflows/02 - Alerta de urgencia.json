@@ -1,0 +1,52 @@
+{
+  "name": "02 - Alerta de urgencia",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "alerta-urgencia",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [0, 0],
+      "id": "ef12731c-cdd0-4ed6-af36-11d338ebff9e",
+      "name": "Webhook",
+      "webhookId": "1aac812f-79f2-4244-9be8-72fbb6af6194"
+    },
+    {
+      "parameters": {
+        "chatId": "CONFIGURAR_CHAT_ID_ODONTOLOGO",
+        "text": "={{ 'ALERTA DE URGENCIA\\nPaciente: ' + $json.body.paciente + '\\nCanal: ' + $json.body.canal + '\\nResumen: ' + $json.body.resumen_odontologo }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [224, 0],
+      "id": "7cce05e1-2931-4cc7-9353-b970eacb576d",
+      "name": "Send a text message",
+      "webhookId": "ecb60a3b-8f70-4ef5-891f-0ad72d5dfec6"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

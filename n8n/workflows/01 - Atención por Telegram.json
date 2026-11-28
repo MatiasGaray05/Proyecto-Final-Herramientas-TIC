@@ -1,0 +1,194 @@
+{
+  "name": "01 - Atención por Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "81763a12-10d7-4cbb-a983-cb19ee0e17d5",
+      "name": "Telegram Trigger",
+      "webhookId": "127d9d71-990b-4d2d-8c0b-e5a0137b5281"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const bienvenida = 'Hola, soy MarIA, el asistente de la clínica dental. Puedes preguntar por un servicio o describir tu molestia. Por ejemplo: «¿Cuánto cuesta una limpieza dental?». Evita enviar datos sensibles. Esta orientación no sustituye una evaluación odontológica.';\nconst formatoInvalido = 'Escribe tu consulta en un mensaje de texto de 3 a 2000 caracteres. Por ejemplo: «Quisiera saber el precio de una limpieza dental».';\nconst comandos = new Set(['/start', '/ayuda', '/help']);\nconst resultados = [];\n\nfor (const [index, item] of $input.all().entries()) {\n  const mensaje = item.json.message;\n  if (mensaje?.chat?.type !== 'private' || mensaje.chat.id == null || mensaje.from?.is_bot) {\n    continue;\n  }\n\n  const texto = typeof mensaje.text === 'string' ? mensaje.text.trim() : '';\n  const primeraPalabra = texto.split(/\\s+/, 1)[0].toLowerCase();\n  const comando = primeraPalabra.split('@', 1)[0];\n  const longitud = Array.from(texto).length;\n  let respuestaLocal;\n\n  if (comandos.has(comando)) {\n    respuestaLocal = bienvenida;\n  } else if (texto.startsWith('/')) {\n    respuestaLocal = 'Usa /ayuda para ver qué puedes consultar o escribe tu pregunta en un mensaje de texto.';\n  } else if (longitud < 3 || longitud > 2000) {\n    respuestaLocal = formatoInvalido;\n  }\n\n  const nombre = Array.from([mensaje.from?.first_name, mensaje.from?.last_name]\n    .filter(Boolean).join(' ').trim()).slice(0, 150);\n  resultados.push({\n    json: respuestaLocal\n      ? { consultar_triaje: false, respuesta_local: respuestaLocal }\n      : {\n          consultar_triaje: true,\n          paciente: nombre.length >= 2 ? nombre.join('') : 'Paciente de Telegram',\n          canal: 'telegram',\n          mensaje: texto,\n        },\n    pairedItem: { item: index },\n  });\n}\n\nreturn resultados;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "586a9ba0-318a-401a-a447-b91c06d42eaf",
+      "name": "Preparar consulta"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "45ed5596-ef31-4ee1-990d-84b8792f0c47",
+              "leftValue": "={{ $json.consultar_triaje }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "b10844e1-f845-48a9-9785-b9f984b57cbb",
+      "name": "¿Consultar triaje?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/api/triaje",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "paciente",
+              "value": "={{ $json.paciente }}"
+            },
+            {
+              "name": "canal",
+              "value": "telegram"
+            },
+            {
+              "name": "mensaje",
+              "value": "={{ $json.mensaje }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        -96
+      ],
+      "id": "7a4939df-e09c-409a-aaee-98e2b69dce70",
+      "name": "HTTP Request",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ (() => {\n  const respuesta = $json.respuesta_local ?? $json.respuesta_paciente;\n  const texto = typeof respuesta === 'string' && respuesta.trim()\n    ? respuesta.trim()\n    : 'No pudimos procesar tu consulta en este momento. Inténtalo de nuevo más tarde.';\n  return Array.from(texto).slice(0, 3800).join('')\n    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n})() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        },
+        "resource": "message",
+        "operation": "sendMessage"
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1000,
+        0
+      ],
+      "id": "97143779-56dc-4800-b60b-9a10241f5af2",
+      "name": "Send a text message",
+      "webhookId": "fe2eb8e5-a00d-4c48-931f-3b4a2b41ab57"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Preparar consulta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar consulta": {
+      "main": [
+        [
+          {
+            "node": "¿Consultar triaje?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Consultar triaje?": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
