@@ -1,0 +1,91 @@
+{
+  "name": "01 - Atención por Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/api/triaje",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "paciente",
+              "value": "={{ $json.message.from.first_name }}"
+            },
+            {
+              "name": "canal",
+              "value": "telegram"
+            },
+            {
+              "name": "mensaje",
+              "value": "={{ $json.message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [224, 0],
+      "id": "7a4939df-e09c-409a-aaee-98e2b69dce70",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.respuesta_paciente }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [448, 0],
+      "id": "97143779-56dc-4800-b60b-9a10241f5af2",
+      "name": "Send a text message",
+      "webhookId": "fe2eb8e5-a00d-4c48-931f-3b4a2b41ab57"
+    },
+    {
+      "parameters": {
+        "updates": ["message"],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [16, 0],
+      "id": "81763a12-10d7-4cbb-a983-cb19ee0e17d5",
+      "name": "Telegram Trigger",
+      "webhookId": "127d9d71-990b-4d2d-8c0b-e5a0137b5281"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
