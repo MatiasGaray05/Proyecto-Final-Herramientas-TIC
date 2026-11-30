@@ -96,6 +96,32 @@ div[role="radiogroup"] > label:has(input:checked) {{
 .notice-alta {{ background: {FONDO_URGENCIA["alta"]}; border-color: {COLOR_URGENCIA["alta"]}; color: #991B1B; }}
 .notice-media {{ background: {FONDO_URGENCIA["media"]}; border-color: {COLOR_URGENCIA["media"]}; color: #92400E; }}
 
+/* Campos de formulario legibles (texto oscuro sobre fondo blanco) */
+.stApp label, .stApp p, .stApp span, .stApp li {{ color: {COLOR_TEXTO}; }}
+.stTextInput input, .stTextArea textarea, .stNumberInput input,
+div[data-baseweb="select"] > div, div[data-baseweb="input"], div[data-baseweb="textarea"] {{
+    background-color: {COLOR_TARJETA} !important; color: {COLOR_TEXTO} !important;
+    border-color: {COLOR_BORDE_FUERTE} !important; border-radius: 10px;
+}}
+.stTextInput input::placeholder, .stTextArea textarea::placeholder {{ color: {COLOR_TEXTO_SUAVE} !important; }}
+.stTextInput input:focus, .stTextArea textarea:focus {{ border-color: {COLOR_PRIMARIO} !important; box-shadow: 0 0 0 1px {COLOR_PRIMARIO}; }}
+div[data-baseweb="popover"] li, div[data-baseweb="menu"] li {{ color: {COLOR_TEXTO} !important; background: {COLOR_TARJETA}; }}
+header[data-testid="stHeader"] {{ background: {COLOR_FONDO}; }}
+section[data-testid="stSidebar"] * {{ color: {COLOR_TEXTO}; }}
+.clinic-header, .clinic-header * {{ color: #FFFFFF !important; }}
+.clinic-header p {{ color: {COLOR_PRIMARIO_CLARO} !important; }}
+.card, .card * {{ color: {COLOR_TEXTO}; }}
+.card .card-meta {{ color: {COLOR_TEXTO_SUAVE}; }}
+.card .card-label {{ color: {COLOR_PRIMARIO_OSCURO}; }}
+.notice, .notice * {{ color: {COLOR_PRIMARIO_OSCURO}; }}
+.notice-alta, .notice-alta * {{ color: #991B1B; }}
+.notice-media, .notice-media * {{ color: #92400E; }}
+.kpi .kpi-value {{ color: var(--accent); }}
+.kpi .kpi-label, .kpi .kpi-hint {{ color: {COLOR_TEXTO_SUAVE}; }}
+.badge {{ color: var(--fg) !important; }}
+div[role="radiogroup"] > label, div[role="radiogroup"] > label * {{ color: {COLOR_TEXTO}; }}
+.stButton > button[kind="primary"] *, .stFormSubmitButton > button[kind="primary"] * {{ color: #FFFFFF !important; }}
+
 /* Botones y pestañas */
 .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"],
 .stButton > button, .stFormSubmitButton > button {{
