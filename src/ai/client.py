@@ -2,14 +2,15 @@
 import asyncio
 import json
 import logging
-import os
 import random
 
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI, RateLimitError
 from pydantic import ValidationError
 
+from src.config import get_settings
+from src.schemas import TriajeEvaluacionIA
+
 from .prompts import build_user_prompt
-from .schemas import TriajeIA
 
 log = logging.getLogger(__name__)
 
@@ -22,10 +23,10 @@ class AIInvalidResponseError(AIServiceError):
     """La IA respondió, pero no cumple el contrato JSON."""
 
 
-# provider -> (base_url, modelo por defecto, variable de entorno con la API key)
+# provider -> (base_url, modelo por defecto)
 PROVIDERS = {
-    "openai": (None, "gpt-4o-mini", "OPENAI_API_KEY"),
-    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "GROQ_API_KEY"),
+    "openai": (None, "gpt-4o-mini"),
+    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
 }
 
 
@@ -37,17 +38,23 @@ def _es_reintentable(exc: Exception) -> bool:
 
 class AIClient:
     def __init__(self, provider: str | None = None, model: str | None = None,
-                 max_retries: int = 3, base_delay: float = 1.0,
-                 timeout: float = 20.0, client: AsyncOpenAI | None = None):
-        provider = (provider or os.getenv("AI_PROVIDER", "groq")).lower()
-        if provider not in PROVIDERS:
-            raise ValueError(f"AI_PROVIDER inválido: {provider}")
-        base_url, default_model, key_env = PROVIDERS[provider]
-        self.model = model or os.getenv("AI_MODEL", default_model)
+                 api_key: str | None = None, max_retries: int = 2,
+                 base_delay: float = 1.0, timeout: float = 12.0,
+                 client: AsyncOpenAI | None = None):
+        cfg = get_settings()  # AI_PROVIDER, AI_API_KEY, AI_MODEL del .env
+        self.provider = (provider or cfg.ai_provider).lower()
+        if self.provider not in PROVIDERS:
+            raise ValueError(f"AI_PROVIDER inválido: {self.provider} (use openai o groq)")
+        base_url, default_model = PROVIDERS[self.provider]
+        model = model or cfg.ai_model
+        # Evita usar un modelo GPT contra Groq (o viceversa) si AI_MODEL quedó por defecto.
+        if not model or (self.provider == "groq" and model.startswith("gpt")):
+            model = default_model
+        self.model = model
         self.max_retries = max_retries
         self.base_delay = base_delay
         self._client = client or AsyncOpenAI(
-            api_key=os.getenv(key_env, "missing-key"), base_url=base_url,
+            api_key=api_key or cfg.ai_api_key or "missing-key", base_url=base_url,
             timeout=timeout, max_retries=0,  # los reintentos los controlamos aquí
         )
 
@@ -75,13 +82,13 @@ class AIClient:
         raise AIServiceError("Reintentos agotados")  # pragma: no cover
 
     @staticmethod
-    def _parsear(texto: str) -> TriajeIA:
+    def _parsear(texto: str) -> TriajeEvaluacionIA:
         texto = texto.strip()
         if texto.startswith("```"):  # defensa ante fences markdown
             texto = texto.strip("`").removeprefix("json").strip()
-        return TriajeIA.model_validate(json.loads(texto))
+        return TriajeEvaluacionIA.model_validate(json.loads(texto))
 
-    async def triaje(self, system_prompt: str, mensaje: str, reparaciones: int = 1) -> TriajeIA:
+    async def triaje(self, system_prompt: str, mensaje: str, reparaciones: int = 1) -> TriajeEvaluacionIA:
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": build_user_prompt(mensaje)},
