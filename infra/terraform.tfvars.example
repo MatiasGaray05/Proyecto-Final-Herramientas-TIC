@@ -1,16 +1,14 @@
-# Copiar a terraform.tfvars (ignorado por Git) y completar. NUNCA subir terraform.tfvars.
-render_api_key     = "CAMBIAR_RENDER_API_KEY"
-render_owner_id    = "CAMBIAR_OWNER_ID"
-dockerhub_username = "CAMBIAR_USUARIO_DOCKERHUB"
+# Solo para ejecutar Terraform en tu PC. Copiar a terraform.tfvars (ignorado por Git).
+# En el pipeline de GitHub Actions estos valores llegan como TF_VAR_* desde los GitHub Secrets.
 
-# Tu IP pública (busca "cuál es mi ip") para cargar el esquema SQL desde tu PC; quítala después.
-db_allowed_cidrs = [{ cidr_block = "CAMBIAR_TU_IP/32", description = "PC del Integrante 5" }]
+render_api_key     = "rnd_XXXXXXXXXXXXXXXXXXXXXXXX"
+render_owner_id    = "usr-XXXXXXXXXXXXXXXXXXXX" # o tea-XXXXXXXXXXXXXXXXXXXX
+dockerhub_username = "TU_USUARIO_DOCKERHUB"
+ai_api_key         = "CAMBIAR_API_KEY_IA"
 
-ai_provider = "openai"
-ai_model    = "gpt-4o-mini"
-ai_api_key  = "CAMBIAR_API_KEY_IA"
-
-enable_n8n              = true
-n8n_basic_auth_user     = "admin"
-n8n_basic_auth_password = "CAMBIAR_CLAVE_N8N"
-# n8n_webhook_url       = "https://clinica-dental-n8n.onrender.com/"  # completar tras el primer apply
+# Opcionales (tienen valor por defecto):
+# ai_provider           = "openai"
+# ai_model              = "gpt-4o-mini"
+# n8n_alert_webhook_url = "https://TU-TUNEL-O-N8N/webhook/alerta-urgencia"
+# region                = "oregon"
+# enable_n8n            = false

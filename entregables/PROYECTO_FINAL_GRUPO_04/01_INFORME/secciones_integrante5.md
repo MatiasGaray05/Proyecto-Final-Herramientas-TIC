@@ -48,15 +48,15 @@ Componentes aportados por el Integrante 5: contenedores y orquestación, pipelin
 
 ## 3.7 CI/CD
 
-Archivo `.github/workflows/ci-cd.yml`, disparado por *push* y *pull request* a `main`.
+Archivo `.github/workflows/ci-cd.yml`, disparado por *push* y *pull request* a `main` (y manualmente). Los jobs están encadenados con `needs`.
 
 | Etapa | Condición | Acciones |
 |---|---|---|
-| `test` | push y PR | Python 3.11, instalación de `requirements.txt`, `pytest -v --cov=src`. Sin BD ni créditos de IA (mocks). |
-| `docker` | push a `main`, tras `test` | Login en Docker Hub con secretos, *build & push* de `clinica-api` y `clinica-web` con caché `gha`. |
-| `deploy` | push a `main`, tras `docker` | `POST` al *deploy hook* de Render si `RENDER_DEPLOY_HOOK_URL` existe; si no, se omite sin fallar. |
+| `test` | push y PR | Python 3.11, `pytest -v --cov=src`. Sin BD ni créditos de IA (mocks). |
+| `build-and-push` | push a `main`, tras `test` | Login en Docker Hub con secretos, build y push de `clinica-api` y `clinica-web` (`latest` y SHA) y verificación de la imagen publicada. |
+| `deploy-infra` | push a `main`, tras `build-and-push` | Instala Terraform, `init`, `validate` y `apply` (crea PostgreSQL y los servicios en Render con plan free), despliega la imagen del commit con la API de Render y espera a que `/health` confirme la BD conectada. |
 
-Secretos requeridos: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `RENDER_DEPLOY_HOOK_URL`. Ningún secreto se escribe en el repositorio.
+El esquema SQL se aplica solo al arrancar la API en Render (`AUTO_INIT_DB`, idempotente). Secretos: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `RENDER_API_KEY`, `RENDER_OWNER_ID`, `AI_API_KEY` (y opcional `N8N_ALERT_WEBHOOK_URL`). Ningún secreto se escribe en el repositorio.
 
 ## 4.5 Evidencia y estructura de ejecución
 
@@ -65,7 +65,7 @@ Capturas a incluir en `05_EVIDENCIAS/` (pendientes de ejecución real con creden
 | Evidencia | Archivo sugerido | Qué debe verse |
 |---|---|---|
 | GitHub Actions | `ci_actions_verde.png` | Las tres etapas (`test`, `docker`, `deploy`) en verde |
-| Pruebas | `pytest_73_passed.png` | Salida de `pytest -v` con 73 pruebas aprobadas |
+| Pruebas | `pytest_78_passed.png` | Salida de `pytest -v` con 78 pruebas aprobadas |
 | Docker Hub | `dockerhub_repos.png` | Repositorios `clinica-api` y `clinica-web` con etiquetas `latest` y SHA |
 | Docker Compose | `compose_ps_healthy.png` | `docker compose ps` con `db`, `api` y `web` en estado *healthy* |
 | Terraform | `terraform_plan_apply.png` | `terraform plan` y `apply` con recursos creados |
@@ -74,7 +74,7 @@ Capturas a incluir en `05_EVIDENCIAS/` (pendientes de ejecución real con creden
 
 ## 4.6 Resultados, incidencias y correcciones
 
-**Resultado de pruebas (verificado localmente): 73 aprobadas, 0 fallidas.**
+**Resultado de pruebas (verificado localmente): 78 aprobadas, 0 fallidas.**
 
 | Módulo | Pruebas | Resultado |
 |---|---|---|
@@ -83,6 +83,7 @@ Capturas a incluir en `05_EVIDENCIAS/` (pendientes de ejecución real con creden
 | Endpoints de la API (`test_api_endpoints.py`) | 26 | Aprobadas |
 | UI Streamlit (`test_ui.py`) | 4 | Aprobadas |
 | Contratos (`test_schemas_hito1.py`) | 2 | Aprobadas |
+| Bootstrap de BD (`test_bootstrap.py`) | 5 | Aprobadas |
 
 | # | Incidencia detectada en la integración | Corrección aplicada |
 |---|---|---|
@@ -94,8 +95,9 @@ Capturas a incluir en `05_EVIDENCIAS/` (pendientes de ejecución real con creden
 | 6 | Contraseña de BD con valor por defecto en `docker-compose.yml`; `env_file` obligatorio; imagen `n8n:latest`; BD publicada en todas las interfaces | `POSTGRES_PASSWORD` obligatoria, `.env` opcional, n8n fijada a 1.76.4, puerto de BD solo en `127.0.0.1` |
 | 7 | No existían pruebas de endpoints, CI/CD, Terraform ni documentación de despliegue | Se crearon `conftest.py`, `test_api_endpoints.py`, `test_ui.py`, `ci-cd.yml`, `infra/` y README |
 | 8 | Tag de n8n sin verificar (`1.76.1`) | Verificado en la API de Docker Hub; se fijó `1.76.4` (último parche de la serie 1.76) |
-| 9 | Terraform escrito de memoria: sintaxis sin contrastar con el proveedor | Contrastado con la documentación oficial de `render-oss/render` (v1.9.1): `runtime_source.image`, `disk`, `env_vars` y `connection_info` correctos; proveedor fijado a `~> 1.9` |
-| 10 | Terraform: la BD sin `ip_allow_list` solo admite red privada (no se podía cargar `init.sql` desde el equipo) y las variables opcionales de n8n vacías podían ser rechazadas por Render | Variable `db_allowed_cidrs` para autorizar la IP propia; las variables de n8n se definen solo si tienen valor; salida sensible `db_psql_command` |
+| 9 | Terraform escrito de memoria: sintaxis sin contrastar con el proveedor | Contrastado con la documentación oficial de `render-oss/render` (v1.9.1): `runtime_source.image`, `disk`, `env_vars` y `connection_info` correctos; proveedor fijado a `1.8.0` (versión ya probada en el proyecto previo) |
+| 10 | Render no ejecuta el `initdb` de Compose: la BD gestionada quedaba sin tablas, y abrirla a internet para cargarlas era inseguro | Módulo `src/db/bootstrap.py`: la API aplica `init.sql` y `seed_tarifario.sql` (idempotentes) al arrancar con `AUTO_INIT_DB=true`; la BD queda solo en red privada |
+| 11 | Despliegue dependía de un deploy hook manual y de ejecutar Terraform a mano | Terraform integrado en el pipeline (patrón del proyecto TA1): estado en caché de Actions, `ignore_changes = all` por limitación del plan free y despliegue de la imagen `:<sha>` por la API de Render |
 
 **Desviaciones de nomenclatura (no bloqueantes, documentadas):** el módulo de IA se llama `src/ai/client.py` (el plan indicaba `triage_service.py`), sus pruebas `tests/test_ai.py` (plan: `test_ai_triage.py`) y los flujos n8n se llaman `01 - Atención por Telegram.json` y `02 - Alerta de urgencia.json` (plan: `flujo_telegram_triaje.json`, `flujo_alerta_urgencia.json`). No se renombraron para no romper importaciones ni la documentación de los compañeros.
 
@@ -115,7 +117,7 @@ Ver `README.md` (secciones «Variables de entorno» y «Despliegue en Render con
 
 ### Puntos clave para la sustentación (3 minutos)
 1. **Qué hice (30 s):** contenerización de 4 servicios en `clinica_net`, con *healthchecks* y orden de arranque garantizado.
-2. **Calidad (45 s):** 73 pruebas automáticas sin red ni créditos de IA; las pruebas de endpoints usan una BD en memoria y mocks de IA y n8n.
+2. **Calidad (45 s):** 78 pruebas automáticas sin red ni créditos de IA; las pruebas de endpoints usan una BD en memoria y mocks de IA y n8n.
 3. **CI/CD (45 s):** cada *push* a `main` prueba, publica las imágenes en Docker Hub y dispara Render.
 4. **IaC y seguridad (30 s):** Terraform aprovisiona BD y servicios con variables sensibles; auditoría sin secretos en código ni en el historial de Git.
 5. **Integración (30 s):** unifiqué las ramas de IA y UI; la UI solo consume la API, nunca muestra `resumen_odontologo` al paciente y siempre exhibe el aviso clínico.

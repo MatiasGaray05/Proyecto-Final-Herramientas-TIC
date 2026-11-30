@@ -5,20 +5,9 @@ variable "render_api_key" {
 }
 
 variable "render_owner_id" {
-  description = "ID del workspace/owner de Render (usr-... o tea-...)."
+  description = "ID del usuario o equipo dueño de los recursos en Render (usr-... o tea-...)."
   type        = string
-}
-
-variable "project_name" {
-  description = "Prefijo para los nombres de los recursos."
-  type        = string
-  default     = "clinica-dental"
-}
-
-variable "region" {
-  description = "Región de Render."
-  type        = string
-  default     = "oregon"
+  sensitive   = true
 }
 
 variable "dockerhub_username" {
@@ -26,43 +15,10 @@ variable "dockerhub_username" {
   type        = string
 }
 
-variable "image_tag" {
-  description = "Tag de las imágenes api y web."
+variable "ai_api_key" {
+  description = "API key del proveedor de IA (OpenAI o Groq)."
   type        = string
-  default     = "latest"
-}
-
-variable "service_plan" {
-  description = "Plan de los servicios web api y web."
-  type        = string
-  default     = "starter"
-}
-
-variable "db_plan" {
-  description = "Plan de PostgreSQL gestionado."
-  type        = string
-  default     = "basic_256mb"
-}
-
-variable "postgres_db" {
-  description = "Nombre de la base de datos."
-  type        = string
-  default     = "clinica_db"
-}
-
-variable "postgres_user" {
-  description = "Usuario de la base de datos."
-  type        = string
-  default     = "clinica_user"
-}
-
-variable "db_allowed_cidrs" {
-  description = "IPs externas autorizadas a conectarse a PostgreSQL (p. ej. tu IP pública /32). Vacío = solo red privada."
-  type = list(object({
-    cidr_block  = string
-    description = string
-  }))
-  default = []
+  sensitive   = true
 }
 
 variable "ai_provider" {
@@ -82,16 +38,52 @@ variable "ai_model" {
   default     = "gpt-4o-mini"
 }
 
-variable "ai_api_key" {
-  description = "API key del proveedor de IA."
+variable "n8n_alert_webhook_url" {
+  description = "URL pública del webhook de alertas de n8n (túnel o n8n externo). Vacío = sin alertas externas."
   type        = string
-  sensitive   = true
+  default     = ""
+}
+
+variable "project_name" {
+  description = "Prefijo para los nombres de los recursos."
+  type        = string
+  default     = "clinica-dental"
+}
+
+variable "region" {
+  description = "Región de Render (frankfurt, ohio, oregon, singapore, virginia)."
+  type        = string
+  default     = "oregon"
+}
+
+variable "service_plan" {
+  description = "Plan de los servicios web api y web."
+  type        = string
+  default     = "free"
+}
+
+variable "db_plan" {
+  description = "Plan de PostgreSQL. 'free' permite una sola BD por cuenta y expira a los 30 días."
+  type        = string
+  default     = "free"
+}
+
+variable "postgres_db" {
+  description = "Nombre de la base de datos."
+  type        = string
+  default     = "clinica_db"
+}
+
+variable "postgres_user" {
+  description = "Usuario de la base de datos."
+  type        = string
+  default     = "clinica_user"
 }
 
 variable "enable_n8n" {
   description = "Desplegar n8n en Render (requiere plan de pago por el disco persistente)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "n8n_plan" {
@@ -106,21 +98,8 @@ variable "n8n_image_tag" {
   default     = "1.76.4"
 }
 
-variable "n8n_basic_auth_user" {
-  description = "Usuario de acceso a n8n."
-  type        = string
-  default     = "admin"
-}
-
-variable "n8n_basic_auth_password" {
-  description = "Contraseña de acceso a n8n."
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
 variable "n8n_webhook_url" {
-  description = "URL pública HTTPS de n8n (con barra final) para WEBHOOK_URL; se conoce tras el primer apply."
+  description = "URL pública HTTPS de n8n (con barra final) para WEBHOOK_URL; solo si enable_n8n = true."
   type        = string
   default     = ""
 }

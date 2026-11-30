@@ -3,9 +3,19 @@ output "api_url" {
   value       = render_web_service.api.url
 }
 
+output "api_service_id" {
+  description = "ID del servicio api en Render."
+  value       = render_web_service.api.id
+}
+
 output "web_url" {
   description = "URL pública de la interfaz Streamlit."
   value       = render_web_service.web.url
+}
+
+output "web_service_id" {
+  description = "ID del servicio web en Render."
+  value       = render_web_service.web.id
 }
 
 output "n8n_url" {
@@ -13,19 +23,7 @@ output "n8n_url" {
   value       = var.enable_n8n ? render_web_service.n8n[0].url : ""
 }
 
-output "api_service_id" {
-  description = "ID del servicio api (útil para configurar el deploy hook en GitHub)."
-  value       = render_web_service.api.id
-}
-
-output "db_psql_command" {
-  description = "Comando psql para cargar sql/init.sql y sql/seed_tarifario.sql (requiere tu IP en db_allowed_cidrs)."
-  value       = render_postgres.db.connection_info.psql_command
-  sensitive   = true
-}
-
-output "db_internal_connection_string" {
-  description = "Cadena de conexión interna de PostgreSQL."
-  value       = render_postgres.db.connection_info.internal_connection_string
-  sensitive   = true
+output "postgres_id" {
+  description = "ID de la base de datos PostgreSQL en Render."
+  value       = render_postgres.db.id
 }

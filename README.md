@@ -47,7 +47,7 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\python -m pytest -v
 ```
 
-La suite (73 pruebas) no necesita PostgreSQL, red ni créditos de IA: `test_db_gaps.py` (motor de brechas), `test_ai.py` (cliente y prompts de IA con mocks), `test_api_endpoints.py` (API completa con BD, IA y webhook simulados — fixtures en `tests/conftest.py`), `test_ui.py` (Streamlit con API simulada) y `test_schemas_hito1.py` (contratos).
+La suite (78 pruebas) no necesita PostgreSQL, red ni créditos de IA: `test_db_gaps.py` (motor de brechas), `test_ai.py` (cliente y prompts de IA con mocks), `test_api_endpoints.py` (API completa con BD, IA y webhook simulados — fixtures en `tests/conftest.py`), `test_ui.py` (Streamlit con API simulada) y `test_schemas_hito1.py` (contratos).
 
 ## Variables de entorno
 
@@ -63,30 +63,40 @@ Plantilla completa en [.env.example](.env.example). **Nunca** subas `.env`.
 | `WEBHOOK_URL` | URL pública HTTPS de n8n (requerida por Telegram) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ODONTOLOGO_CHAT_ID` | Referencia; en n8n se cargan como credencial y en el nodo de alerta |
 
-## CI/CD (GitHub Actions)
+## CI/CD y despliegue automático en Render (GitHub Actions + Terraform)
 
-`.github/workflows/ci-cd.yml` en push/PR a `main`:
-1. **test**: `pytest` completo (Python 3.11).
-2. **docker** (solo push a `main`): construye y publica `clinica-api` y `clinica-web` en Docker Hub (`:latest` y `:<sha>`).
-3. **deploy**: llama al deploy hook de Render si existe el secreto.
+Todo se hace desde el pipeline `.github/workflows/ci-cd.yml`; **no necesitas instalar Terraform**. En cada push a `main`:
 
-Secretos de repositorio: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `RENDER_DEPLOY_HOOK_URL`.
+1. **test**: `pytest` completo (también corre en los Pull Requests).
+2. **build-and-push**: publica `clinica-api` y `clinica-web` en Docker Hub (`:latest` y `:<sha>`) y verifica la imagen.
+3. **deploy-infra**: instala Terraform, `init` + `validate` + `apply` (crea PostgreSQL y los servicios en Render la primera vez; luego no-op), despliega la imagen del commit por la API de Render y espera a que `/health` responda con la BD conectada.
 
-## Despliegue en Render con Terraform
+El esquema SQL lo aplica la API sola al arrancar en Render (`AUTO_INIT_DB=true`, idempotente), por lo que la BD no se expone a internet.
 
-```powershell
-cd infra
-Copy-Item terraform.tfvars.example terraform.tfvars   # completar valores (archivo ignorado por Git)
-terraform init
-terraform plan
-terraform apply
-```
+### Dónde poner tus variables
 
-Crea PostgreSQL gestionado y los servicios `api`, `web` y `n8n` a partir de las imágenes de Docker Hub. Pasos posteriores:
-1. Con tu IP en `db_allowed_cidrs`, ejecutar `sql/init.sql` y luego `sql/seed_tarifario.sql` en la BD de Render (`terraform output -raw db_psql_command` da el comando `psql`; añade `-f sql/init.sql`). Después retira tu IP.
-2. Completar `n8n_webhook_url` con la URL pública de n8n y repetir `terraform apply`.
-3. En el flujo n8n de Telegram, cambiar `http://api:8000` por la URL pública de la API (`api_url`).
-4. Copiar el *Deploy Hook* del servicio `api` a `RENDER_DEPLOY_HOOK_URL` en GitHub.
+En GitHub: repo → **Settings → Secrets and variables → Actions**.
+
+| Pestaña | Nombre | Valor | Obligatorio |
+|---|---|---|---|
+| Secrets | `DOCKERHUB_USERNAME` | tu usuario de Docker Hub | Sí |
+| Secrets | `DOCKERHUB_TOKEN` | Access Token de Docker Hub (Read & Write) | Sí |
+| Secrets | `RENDER_API_KEY` | API key de Render (Account Settings → API Keys) | Sí |
+| Secrets | `RENDER_OWNER_ID` | `usr-...` o `tea-...` de Render | Sí |
+| Secrets | `AI_API_KEY` | clave de OpenAI o Groq | Sí |
+| Secrets | `N8N_ALERT_WEBHOOK_URL` | URL pública de n8n `.../webhook/alerta-urgencia` (túnel o n8n externo) | No (sin ella no hay alertas por Telegram en Render) |
+| Variables | `AI_PROVIDER` | `openai` o `groq` (por defecto `openai`) | No |
+| Variables | `AI_MODEL` | por defecto `gpt-4o-mini` (con Groq: `llama-3.3-70b-versatile`) | No |
+
+`POSTGRES_*`, `DATABASE_URL`, `API_BASE_URL` y `AUTO_INIT_DB` **no se cargan**: Terraform y Render los generan solos. `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ODONTOLOGO_CHAT_ID` y `N8N_BASIC_AUTH_*` solo se usan en tu `.env` local y dentro de n8n.
+
+### Notas del plan free de Render
+
+- Solo se permite **una** PostgreSQL free por cuenta y **expira a los 30 días**; si ya tienes una, bórrala antes del primer deploy.
+- Los servicios se duermen tras ~15 min sin tráfico (el primer acceso tarda).
+- n8n no se despliega en Render por defecto (necesita disco de pago). Lo habitual es dejar n8n local con un túnel HTTPS y poner esa URL en `N8N_ALERT_WEBHOOK_URL`; el flujo de Telegram debe apuntar a la URL pública de la API (`https://<tu-api>.onrender.com/api/triaje`).
+- El estado de Terraform se guarda en la caché de Actions (igual que en el proyecto anterior). Si la caché expira, un nuevo `apply` intentaría recrear los recursos: en ese caso borra los servicios en Render y vuelve a ejecutar el workflow.
+- Terraform no actualiza los servicios (`ignore_changes = all`); para cambiar `AI_API_KEY` u otras variables después del primer deploy, edítalas en el panel de Render.
 
 ## Estructura
 
