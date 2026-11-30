@@ -69,7 +69,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://clinica-dental-api-b5ny.onrender.com/api/triaje",
+        "url": "http://api:8000/api/triaje",
         "sendBody": true,
         "bodyParameters": {
           "parameters": [
