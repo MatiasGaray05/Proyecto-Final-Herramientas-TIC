@@ -1,0 +1,2 @@
+Capturas de evidencia (ver tabla de la sección 4.5 del informe): GitHub Actions, pytest, Docker Hub,
+docker compose ps, Terraform y Render, flujo Telegram. Ocultar tokens, claves y chat_id antes de capturar.

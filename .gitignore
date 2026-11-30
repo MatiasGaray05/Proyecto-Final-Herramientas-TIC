@@ -11,6 +11,13 @@
 .terraform/
 .terraform.lock.hcl
 
+*.tfplan
+crash.log
+
+# Entregables generados (ZIP final) y salidas temporales
+*.zip
+dist/
+
 # Python y pruebas
 __pycache__/
 *.py[cod]

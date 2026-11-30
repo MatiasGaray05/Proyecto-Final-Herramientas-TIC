@@ -1,0 +1,13 @@
+# Copiar a terraform.tfvars (ignorado por Git) y completar. NUNCA subir terraform.tfvars.
+render_api_key     = "CAMBIAR_RENDER_API_KEY"
+render_owner_id    = "CAMBIAR_OWNER_ID"
+dockerhub_username = "CAMBIAR_USUARIO_DOCKERHUB"
+
+ai_provider = "openai"
+ai_model    = "gpt-4o-mini"
+ai_api_key  = "CAMBIAR_API_KEY_IA"
+
+enable_n8n              = true
+n8n_basic_auth_user     = "admin"
+n8n_basic_auth_password = "CAMBIAR_CLAVE_N8N"
+# n8n_webhook_url       = "https://clinica-dental-n8n.onrender.com/"  # completar tras el primer apply
