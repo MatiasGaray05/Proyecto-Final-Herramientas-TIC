@@ -3,6 +3,9 @@ render_api_key     = "CAMBIAR_RENDER_API_KEY"
 render_owner_id    = "CAMBIAR_OWNER_ID"
 dockerhub_username = "CAMBIAR_USUARIO_DOCKERHUB"
 
+# Tu IP pública (busca "cuál es mi ip") para cargar el esquema SQL desde tu PC; quítala después.
+db_allowed_cidrs = [{ cidr_block = "CAMBIAR_TU_IP/32", description = "PC del Integrante 5" }]
+
 ai_provider = "openai"
 ai_model    = "gpt-4o-mini"
 ai_api_key  = "CAMBIAR_API_KEY_IA"

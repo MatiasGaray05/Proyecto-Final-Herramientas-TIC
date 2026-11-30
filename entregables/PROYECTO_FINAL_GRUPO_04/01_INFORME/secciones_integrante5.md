@@ -12,7 +12,7 @@
 | Streamlit / pandas / httpx | 1.41.1 / 2.2.3 / 0.28.1 | Interfaz web y cliente HTTP |
 | pytest / pytest-cov | 8.3.4 / 6.0.0 | Pruebas |
 | PostgreSQL | 16 (`postgres:16-alpine`) | Base de datos |
-| n8n | 1.76.1 (`docker.n8n.io/n8nio/n8n`) | Automatización y Telegram |
+| n8n | 1.76.4 (`docker.n8n.io/n8nio/n8n`) | Automatización y Telegram |
 | Docker Engine / Compose | 27.5.1 / v2 | Contenedores |
 | GitHub Actions | `checkout@v4`, `setup-python@v5`, `docker/login-action@v3`, `build-push-action@v6` | CI/CD |
 | Terraform + proveedor `render-oss/render` | ≥ 1.5.0 / ~> 1.5 | Infraestructura como código |
@@ -86,13 +86,16 @@ Capturas a incluir en `05_EVIDENCIAS/` (pendientes de ejecución real con creden
 
 | # | Incidencia detectada en la integración | Corrección aplicada |
 |---|---|---|
-| 1 | La rama `main` conservaba el endpoint `/api/triaje` simulado; el módulo de IA y la UI estaban en ramas separadas | Se fusionaron `feat/ai-triaje` y `jeysonser-patch-1`; `main.py` registra `routes_triaje` |
-| 2 | La UI era un único `app.py` que mezclaba vistas y accesos HTTP, y enviaba `codigo_servicio=""` (rompe la restricción `UNIQUE` al crear un segundo servicio sin código) | Se separó en `api_client.py`, `styles.py` y `views/`; el código vacío se envía como `null` |
-| 3 | La UI enviaba campos fuera del contrato (`tipo_consulta`, `moneda`) y exigía el teléfono | Payload ajustado a `{paciente, canal, mensaje, contacto?}` |
+| 1 | **Integrante 2:** la rama `feat/ai-triaje` (cliente de IA, prompts y `routes_triaje.py`) no estaba fusionada; `main` seguía con un endpoint `/api/triaje` simulado (mock del Hito 1) | Se fusionó `feat/ai-triaje`; `main.py` registra `routes_triaje` y las pruebas confirman que la app expone el endpoint real y no el mock |
+| 2 | **Integrante 3:** la UI era un único `app.py` (sin `api_client.py`, `styles.py` ni `views/`) y enviaba `codigo_servicio=""`, lo que viola la restricción `UNIQUE` de PostgreSQL al crear un segundo servicio sin código | Se separó en `api_client.py`, `styles.py` y `views/`; el código vacío se envía como `null` (prueba incluida) |
+| 3 | **Integrante 3:** la UI enviaba campos fuera del contrato (`tipo_consulta` en el triaje y `moneda` en el tarifario), exigía el teléfono y no mostraba el aviso clínico en todas las pantallas | Payload ajustado a `{paciente, canal, mensaje, contacto?}`; contacto opcional; aviso clínico siempre visible; `resumen_odontologo` nunca se muestra al paciente (prueba incluida) |
 | 4 | Imagen web instalaba SDK de IA y copiaba todo `src/` | Imagen mínima con `requirements-web.txt` y solo `src/ui` |
 | 5 | Contenedores ejecutaban como root, sin `HEALTHCHECK`; `web` y `n8n` no esperaban a una API sana | Usuario no root, `HEALTHCHECK` y `depends_on: service_healthy` |
-| 6 | Contraseña de BD con valor por defecto en `docker-compose.yml`; `env_file` obligatorio; imagen `n8n:latest`; BD publicada en todas las interfaces | `POSTGRES_PASSWORD` obligatoria, `.env` opcional, n8n fijada a 1.76.1, puerto de BD solo en `127.0.0.1` |
+| 6 | Contraseña de BD con valor por defecto en `docker-compose.yml`; `env_file` obligatorio; imagen `n8n:latest`; BD publicada en todas las interfaces | `POSTGRES_PASSWORD` obligatoria, `.env` opcional, n8n fijada a 1.76.4, puerto de BD solo en `127.0.0.1` |
 | 7 | No existían pruebas de endpoints, CI/CD, Terraform ni documentación de despliegue | Se crearon `conftest.py`, `test_api_endpoints.py`, `test_ui.py`, `ci-cd.yml`, `infra/` y README |
+| 8 | Tag de n8n sin verificar (`1.76.1`) | Verificado en la API de Docker Hub; se fijó `1.76.4` (último parche de la serie 1.76) |
+| 9 | Terraform escrito de memoria: sintaxis sin contrastar con el proveedor | Contrastado con la documentación oficial de `render-oss/render` (v1.9.1): `runtime_source.image`, `disk`, `env_vars` y `connection_info` correctos; proveedor fijado a `~> 1.9` |
+| 10 | Terraform: la BD sin `ip_allow_list` solo admite red privada (no se podía cargar `init.sql` desde el equipo) y las variables opcionales de n8n vacías podían ser rechazadas por Render | Variable `db_allowed_cidrs` para autorizar la IP propia; las variables de n8n se definen solo si tienen valor; salida sensible `db_psql_command` |
 
 **Desviaciones de nomenclatura (no bloqueantes, documentadas):** el módulo de IA se llama `src/ai/client.py` (el plan indicaba `triage_service.py`), sus pruebas `tests/test_ai.py` (plan: `test_ai_triage.py`) y los flujos n8n se llaman `01 - Atención por Telegram.json` y `02 - Alerta de urgencia.json` (plan: `flujo_telegram_triaje.json`, `flujo_alerta_urgencia.json`). No se renombraron para no romper importaciones ni la documentación de los compañeros.
 

@@ -8,7 +8,7 @@ terraform {
   required_providers {
     render = {
       source  = "render-oss/render"
-      version = "~> 1.5"
+      version = "~> 1.9"
     }
   }
 }
@@ -28,6 +28,9 @@ resource "render_postgres" "db" {
   version       = "16"
   database_name = var.postgres_db
   database_user = var.postgres_user
+
+  # Vacío = solo red privada de Render. Añade tu IP/32 para cargar sql/init.sql desde tu PC.
+  ip_allow_list = var.db_allowed_cidrs
 }
 
 # ---------------------------------------------------------------------------
@@ -105,14 +108,19 @@ resource "render_web_service" "n8n" {
     mount_path = "/home/node/.n8n"
   }
 
-  env_vars = {
-    N8N_PORT               = { value = "5678" }
-    N8N_PROTOCOL           = { value = "https" }
-    GENERIC_TIMEZONE       = { value = "America/Lima" }
-    TZ                     = { value = "America/Lima" }
-    N8N_BASIC_AUTH_USER    = { value = var.n8n_basic_auth_user }
-    N8N_BASIC_AUTH_PASSWORD = { value = var.n8n_basic_auth_password }
-    # URL pública HTTPS del propio servicio (Render la asigna tras el primer apply); se actualiza con un segundo apply.
-    WEBHOOK_URL = { value = var.n8n_webhook_url }
-  }
+  env_vars = merge(
+    {
+      N8N_PORT         = { value = "5678" }
+      N8N_PROTOCOL     = { value = "https" }
+      GENERIC_TIMEZONE = { value = "America/Lima" }
+      TZ               = { value = "America/Lima" }
+    },
+    # Variables opcionales: solo se definen si tienen valor (Render rechaza valores vacíos).
+    var.n8n_basic_auth_password != "" ? {
+      N8N_BASIC_AUTH_USER     = { value = var.n8n_basic_auth_user }
+      N8N_BASIC_AUTH_PASSWORD = { value = var.n8n_basic_auth_password }
+    } : {},
+    # URL pública HTTPS del propio servicio (se conoce tras el primer apply; se completa en un segundo apply).
+    var.n8n_webhook_url != "" ? { WEBHOOK_URL = { value = var.n8n_webhook_url } } : {}
+  )
 }

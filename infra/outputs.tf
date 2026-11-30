@@ -18,6 +18,12 @@ output "api_service_id" {
   value       = render_web_service.api.id
 }
 
+output "db_psql_command" {
+  description = "Comando psql para cargar sql/init.sql y sql/seed_tarifario.sql (requiere tu IP en db_allowed_cidrs)."
+  value       = render_postgres.db.connection_info.psql_command
+  sensitive   = true
+}
+
 output "db_internal_connection_string" {
   description = "Cadena de conexión interna de PostgreSQL."
   value       = render_postgres.db.connection_info.internal_connection_string

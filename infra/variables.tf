@@ -56,6 +56,15 @@ variable "postgres_user" {
   default     = "clinica_user"
 }
 
+variable "db_allowed_cidrs" {
+  description = "IPs externas autorizadas a conectarse a PostgreSQL (p. ej. tu IP pública /32). Vacío = solo red privada."
+  type = list(object({
+    cidr_block  = string
+    description = string
+  }))
+  default = []
+}
+
 variable "ai_provider" {
   description = "Proveedor de IA: openai o groq."
   type        = string
@@ -94,7 +103,7 @@ variable "n8n_plan" {
 variable "n8n_image_tag" {
   description = "Versión de la imagen de n8n."
   type        = string
-  default     = "1.76.1"
+  default     = "1.76.4"
 }
 
 variable "n8n_basic_auth_user" {

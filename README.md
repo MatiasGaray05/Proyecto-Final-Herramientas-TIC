@@ -20,7 +20,7 @@ Los 4 servicios corren en la red Docker `clinica_net`:
 | `db` | `postgres:16-alpine` | 5432 (solo localhost) | 4 tablas: `servicios_tarifario`, `consultas_pacientes`, `alertas_urgencia`, `brechas_conocimiento` |
 | `api` | `docker/Dockerfile.api` | 8000 | FastAPI: triaje, CRUD tarifario, consultas, KPIs, brechas, `/health` |
 | `web` | `docker/Dockerfile.web` | 8501 | Streamlit: Portal del Paciente y Panel de Recepción/Odontología |
-| `n8n` | `n8nio/n8n:1.76.1` | 5678 | Flujos de Telegram y de alerta de urgencia |
+| `n8n` | `n8nio/n8n:1.76.4` | 5678 | Flujos de Telegram y de alerta de urgencia |
 
 Contrato de salida de la IA (`src/schemas.py`): `respuesta_paciente`, `urgencia` (`baja|media|alta`), `servicio_recomendado`, `resumen_odontologo`, `requiere_alerta`, `es_brecha`.
 
@@ -83,7 +83,7 @@ terraform apply
 ```
 
 Crea PostgreSQL gestionado y los servicios `api`, `web` y `n8n` a partir de las imágenes de Docker Hub. Pasos posteriores:
-1. Ejecutar `sql/init.sql` y `sql/seed_tarifario.sql` en la BD de Render (por ejemplo con `psql` y la cadena externa).
+1. Con tu IP en `db_allowed_cidrs`, ejecutar `sql/init.sql` y luego `sql/seed_tarifario.sql` en la BD de Render (`terraform output -raw db_psql_command` da el comando `psql`; añade `-f sql/init.sql`). Después retira tu IP.
 2. Completar `n8n_webhook_url` con la URL pública de n8n y repetir `terraform apply`.
 3. En el flujo n8n de Telegram, cambiar `http://api:8000` por la URL pública de la API (`api_url`).
 4. Copiar el *Deploy Hook* del servicio `api` a `RENDER_DEPLOY_HOOK_URL` en GitHub.
