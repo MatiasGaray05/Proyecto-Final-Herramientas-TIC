@@ -1,0 +1,14 @@
+# Tema clínico fijo (claro), independiente del modo oscuro del navegador o del sistema.
+[theme]
+base = "light"
+primaryColor = "#0284C7"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F172A"
+font = "sans serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

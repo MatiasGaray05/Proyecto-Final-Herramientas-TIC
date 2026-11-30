@@ -33,7 +33,8 @@ def _request(metodo: str, ruta: str, *, timeout: float = 10.0, **kwargs: Any) ->
 
 
 def health() -> dict[str, Any]:
-    return _request("GET", "/health", timeout=3.0)
+    # Holgado: en Render (plan free) la API puede tardar en despertar del arranque en frío.
+    return _request("GET", "/health", timeout=20.0)
 
 
 def enviar_triaje(paciente: str, mensaje: str, contacto: Optional[str] = None) -> dict[str, Any]:

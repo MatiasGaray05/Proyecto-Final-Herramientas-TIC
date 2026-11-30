@@ -15,6 +15,7 @@ RUN pip install -r requirements-web.txt
 
 COPY src/__init__.py ./src/__init__.py
 COPY src/ui/ ./src/ui/
+COPY .streamlit/ ./.streamlit/
 
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app
 USER appuser
