@@ -95,7 +95,7 @@ variable "n8n_plan" {
 variable "n8n_image_tag" {
   description = "Versión de la imagen de n8n."
   type        = string
-  default     = "1.76.4"
+  default     = "2.41.7"
 }
 
 variable "n8n_webhook_url" {

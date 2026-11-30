@@ -20,7 +20,7 @@ Los 4 servicios corren en la red Docker `clinica_net`:
 | `db` | `postgres:16-alpine` | 5432 (solo localhost) | 4 tablas: `servicios_tarifario`, `consultas_pacientes`, `alertas_urgencia`, `brechas_conocimiento` |
 | `api` | `docker/Dockerfile.api` | 8000 | FastAPI: triaje, CRUD tarifario, consultas, KPIs, brechas, `/health` |
 | `web` | `docker/Dockerfile.web` | 8501 | Streamlit: Portal del Paciente y Panel de Recepción/Odontología |
-| `n8n` | `n8nio/n8n:1.76.4` | 5678 | Flujos de Telegram y de alerta de urgencia |
+| `n8n` | `n8nio/n8n:2.41.7` | 5678 | Flujos de Telegram y de alerta de urgencia |
 
 Contrato de salida de la IA (`src/schemas.py`): `respuesta_paciente`, `urgencia` (`baja|media|alta`), `servicio_recomendado`, `resumen_odontologo`, `requiere_alerta`, `es_brecha`.
 

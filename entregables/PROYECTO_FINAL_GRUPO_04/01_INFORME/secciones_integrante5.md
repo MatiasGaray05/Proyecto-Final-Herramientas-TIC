@@ -12,7 +12,7 @@
 | Streamlit / pandas / httpx | 1.41.1 / 2.2.3 / 0.28.1 | Interfaz web y cliente HTTP |
 | pytest / pytest-cov | 8.3.4 / 6.0.0 | Pruebas |
 | PostgreSQL | 16 (`postgres:16-alpine`) | Base de datos |
-| n8n | 1.76.4 (`docker.n8n.io/n8nio/n8n`) | Automatización y Telegram |
+| n8n | 2.41.7 (`docker.n8n.io/n8nio/n8n`) | Automatización y Telegram |
 | Docker Engine / Compose | 27.5.1 / v2 | Contenedores |
 | GitHub Actions | `checkout@v4`, `setup-python@v5`, `docker/login-action@v3`, `build-push-action@v6` | CI/CD |
 | Terraform + proveedor `render-oss/render` | ≥ 1.5.0 / ~> 1.5 | Infraestructura como código |
@@ -92,9 +92,9 @@ Capturas a incluir en `05_EVIDENCIAS/` (pendientes de ejecución real con creden
 | 3 | **Integrante 3:** la UI enviaba campos fuera del contrato (`tipo_consulta` en el triaje y `moneda` en el tarifario), exigía el teléfono y no mostraba el aviso clínico en todas las pantallas | Payload ajustado a `{paciente, canal, mensaje, contacto?}`; contacto opcional; aviso clínico siempre visible; `resumen_odontologo` nunca se muestra al paciente (prueba incluida) |
 | 4 | Imagen web instalaba SDK de IA y copiaba todo `src/` | Imagen mínima con `requirements-web.txt` y solo `src/ui` |
 | 5 | Contenedores ejecutaban como root, sin `HEALTHCHECK`; `web` y `n8n` no esperaban a una API sana | Usuario no root, `HEALTHCHECK` y `depends_on: service_healthy` |
-| 6 | Contraseña de BD con valor por defecto en `docker-compose.yml`; `env_file` obligatorio; imagen `n8n:latest`; BD publicada en todas las interfaces | `POSTGRES_PASSWORD` obligatoria, `.env` opcional, n8n fijada a 1.76.4, puerto de BD solo en `127.0.0.1` |
+| 6 | Contraseña de BD con valor por defecto en `docker-compose.yml`; `env_file` obligatorio; imagen `n8n:latest`; BD publicada en todas las interfaces | `POSTGRES_PASSWORD` obligatoria, `.env` opcional, n8n fijada a 2.41.7, puerto de BD solo en `127.0.0.1` |
 | 7 | No existían pruebas de endpoints, CI/CD, Terraform ni documentación de despliegue | Se crearon `conftest.py`, `test_api_endpoints.py`, `test_ui.py`, `ci-cd.yml`, `infra/` y README |
-| 8 | Tag de n8n sin verificar (`1.76.1`) | Verificado en la API de Docker Hub; se fijó `1.76.4` (último parche de la serie 1.76) |
+| 8 | Tag de n8n sin verificar (`1.76.1`) | Verificado en la API de Docker Hub; se fijó `2.41.7`: el tag `1.76.4` existe pero su Telegram Trigger solo soporta v1/1.1 y los flujos del Integrante 4 usan v1.5 (nodos "?" al importar) |
 | 9 | Terraform escrito de memoria: sintaxis sin contrastar con el proveedor | Contrastado con la documentación oficial de `render-oss/render` (v1.9.1): `runtime_source.image`, `disk`, `env_vars` y `connection_info` correctos; proveedor fijado a `1.8.0` (versión ya probada en el proyecto previo) |
 | 10 | Render no ejecuta el `initdb` de Compose: la BD gestionada quedaba sin tablas, y abrirla a internet para cargarlas era inseguro | Módulo `src/db/bootstrap.py`: la API aplica `init.sql` y `seed_tarifario.sql` (idempotentes) al arrancar con `AUTO_INIT_DB=true`; la BD queda solo en red privada |
 | 11 | Despliegue dependía de un deploy hook manual y de ejecutar Terraform a mano | Terraform integrado en el pipeline (patrón del proyecto TA1): estado en caché de Actions, `ignore_changes = all` por limitación del plan free y despliegue de la imagen `:<sha>` por la API de Render |
