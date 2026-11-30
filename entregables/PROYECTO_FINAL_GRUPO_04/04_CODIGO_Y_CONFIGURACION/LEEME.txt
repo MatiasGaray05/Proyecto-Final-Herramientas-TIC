@@ -1,0 +1,3 @@
+Esta carpeta se rellena automáticamente con scripts/build_zip.ps1:
+contiene el código versionado en Git (git archive), sin .env, estado de Terraform, caches ni este directorio "entregables".
+No copiar archivos a mano aquí.

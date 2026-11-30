@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     ai_api_key: str = ""
     ai_model: str = "gpt-4o-mini"
 
+    # Aplica sql/init.sql y sql/seed_tarifario.sql al arrancar la API (idempotente).
+    # Se activa en Render, donde no existe el initdb de Docker Compose.
+    auto_init_db: bool = False
+
     # Comunicación interna entre servicios
     api_base_url: str = "http://api:8000"
     n8n_alert_webhook_url: str = "http://n8n:5678/webhook/alerta-urgencia"

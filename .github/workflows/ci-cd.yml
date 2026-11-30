@@ -1,0 +1,156 @@
+name: CI/CD Clínica Dental
+
+# Jobs encadenados con "needs": si uno falla, los siguientes NO se ejecutan.
+# PR a main -> solo pruebas. Push a main -> pruebas, imágenes en Docker Hub y Terraform + Render.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  # ----------------------------------------------------------
+  # (a) Pruebas (BD/brechas, IA con mocks, endpoints, UI). Sin red ni créditos de IA.
+  # ----------------------------------------------------------
+  test:
+    name: Pruebas (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Ejecutar suite completa
+        run: pytest -v --cov=src --cov-report=term-missing
+        env:
+          AI_API_KEY: ""
+
+  # ----------------------------------------------------------
+  # (b) Build + push de las imágenes api y web a Docker Hub
+  # ----------------------------------------------------------
+  build-and-push:
+    name: Build y push a Docker Hub
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Login en Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build y push API (latest + SHA)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.api
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/clinica-api:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/clinica-api:${{ github.sha }}
+      - name: Build y push Web (latest + SHA)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.web
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/clinica-web:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/clinica-web:${{ github.sha }}
+      - name: Verificar la imagen API publicada
+        run: |
+          docker pull "${{ secrets.DOCKERHUB_USERNAME }}/clinica-api:${{ github.sha }}"
+          docker run --rm "${{ secrets.DOCKERHUB_USERNAME }}/clinica-api:${{ github.sha }}" \
+            python -c "import src.api.main; print('OK: la API importa correctamente en la imagen publicada')"
+
+  # ----------------------------------------------------------
+  # (c) Infraestructura como código (Terraform -> Render) y despliegue del commit
+  # ----------------------------------------------------------
+  deploy-infra:
+    name: Terraform apply (Render)
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    env:
+      # Variables que consume Terraform (infra/variables.tf)
+      TF_VAR_render_api_key: ${{ secrets.RENDER_API_KEY }}
+      TF_VAR_render_owner_id: ${{ secrets.RENDER_OWNER_ID }}
+      TF_VAR_dockerhub_username: ${{ secrets.DOCKERHUB_USERNAME }}
+      TF_VAR_ai_api_key: ${{ secrets.AI_API_KEY }}
+      TF_VAR_ai_provider: ${{ vars.AI_PROVIDER || 'openai' }}
+      TF_VAR_ai_model: ${{ vars.AI_MODEL || 'gpt-4o-mini' }}
+      TF_VAR_n8n_alert_webhook_url: ${{ secrets.N8N_ALERT_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache del estado de Terraform
+        # PoC académico: el estado vive en la caché de Actions entre ejecuciones (la clave cambia
+        # en cada run y restore-keys recupera el estado anterior). Producción real: backend remoto.
+        uses: actions/cache@v4
+        with:
+          path: infra/terraform.tfstate
+          key: clinica-tfstate-${{ github.run_id }}
+          restore-keys: |
+            clinica-tfstate-
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: terraform init
+        run: terraform init -input=false
+
+      - name: terraform validate
+        run: terraform validate
+
+      # Crea BD + servicios la primera vez; después es no-op (ignore_changes = all).
+      - name: terraform apply
+        run: terraform apply -input=false -auto-approve
+
+      - name: Mostrar URLs públicas
+        run: |
+          echo "API: $(terraform output -raw api_url)"
+          echo "WEB: $(terraform output -raw web_url)"
+
+      # Despliegue de la imagen EXACTA del commit mediante la API de Render.
+      - name: Desplegar api y web en Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          set -e
+          desplegar() {
+            SERVICE_ID="$(terraform output -raw "$1_service_id")"
+            IMAGE="docker.io/${DOCKERHUB_USERNAME}/clinica-$1:${GITHUB_SHA}"
+            echo "Desplegando ${IMAGE} en ${SERVICE_ID} ..."
+            curl -fsS -X POST "https://api.render.com/v1/services/${SERVICE_ID}/deploys" \
+              -H "Authorization: Bearer ${RENDER_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "{\"imageUrl\":\"${IMAGE}\"}"
+            echo
+          }
+          desplegar api
+          desplegar web
+
+      # Render tarda en descargar la imagen y el plan free arranca en frío: se espera hasta ~7 min.
+      - name: Esperar a que la API responda (/health)
+        run: |
+          URL="$(terraform output -raw api_url)/health"
+          for i in $(seq 1 42); do
+            RESP="$(curl -fsS --max-time 15 "$URL" 2>/dev/null || true)"
+            if echo "$RESP" | grep -q '"database":"connected"'; then
+              echo "OK: $RESP"; exit 0
+            fi
+            echo "Intento $i/42: aún no responde..."; sleep 10
+          done
+          echo "::error::La API no respondió con BD conectada en el tiempo esperado."; exit 1

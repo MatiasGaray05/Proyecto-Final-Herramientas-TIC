@@ -1,0 +1,14 @@
+# Solo para ejecutar Terraform en tu PC. Copiar a terraform.tfvars (ignorado por Git).
+# En el pipeline de GitHub Actions estos valores llegan como TF_VAR_* desde los GitHub Secrets.
+
+render_api_key     = "rnd_XXXXXXXXXXXXXXXXXXXXXXXX"
+render_owner_id    = "usr-XXXXXXXXXXXXXXXXXXXX" # o tea-XXXXXXXXXXXXXXXXXXXX
+dockerhub_username = "TU_USUARIO_DOCKERHUB"
+ai_api_key         = "CAMBIAR_API_KEY_IA"
+
+# Opcionales (tienen valor por defecto):
+# ai_provider           = "openai"
+# ai_model              = "gpt-4o-mini"
+# n8n_alert_webhook_url = "https://TU-TUNEL-O-N8N/webhook/alerta-urgencia"
+# region                = "oregon"
+# enable_n8n            = false
