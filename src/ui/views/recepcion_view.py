@@ -3,7 +3,7 @@
 import pandas as pd
 import streamlit as st
 
-from src.ui import api_client
+from src.ui import api_client, auth
 from src.ui.styles import (
     COLOR_PRIMARIO,
     COLOR_URGENCIA,
@@ -166,7 +166,13 @@ def _tab_brechas() -> None:
 
 
 def render() -> None:
-    st.subheader("Panel de Recepción / Odontología")
+    if not auth.esta_autenticado():
+        auth.render_login()
+        return
+    titulo, sesion = st.columns([3, 1])
+    titulo.subheader("Panel de Recepción / Odontología")
+    with sesion:
+        auth.render_sesion_activa("panel")
     _mostrar_flash()
     _kpis()
     t1, t2, t3 = st.tabs(["📋 Consultas", "💳 Tarifario", "🧩 Brechas de conocimiento"])
