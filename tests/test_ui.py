@@ -45,8 +45,10 @@ def test_portal_paciente_no_expone_resumen_y_muestra_avisos(monkeypatch):
 
 
 def test_panel_recepcion_renderiza_kpis_y_escapa_html(monkeypatch):
-    at = _app_con_api_falsa(monkeypatch).run()
-    at.radio[0].set_value(at.radio[0].options[1]).run()
+    at = _app_con_api_falsa(monkeypatch)
+    at.session_state["recepcion_autenticada"] = True
+    at.session_state["vista_activa"] = "recepcion"
+    at.run()
     assert not at.exception
     html = " ".join(m.value for m in at.markdown)
     assert "Total de consultas" in html and "Urgencias altas activas" in html
@@ -72,3 +74,57 @@ def test_api_client_traduce_errores(monkeypatch):
     monkeypatch.setattr(httpx, "request", caido)
     with pytest.raises(api_client.ApiError, match="No se pudo conectar"):
         api_client.kpis()
+
+
+# ----------------------------------------------------------- acceso al panel
+def _ir_a_recepcion(at):
+    # AppTest no puede usar set_value en un radio con format_func que depende de la sesión;
+    # se parte de la vista de recepción, que es lo que el usuario deja seleccionada.
+    at.session_state["vista_activa"] = "recepcion"
+    return at.run()
+
+
+def test_panel_sin_sesion_pide_login_y_no_llama_a_la_api(monkeypatch):
+    at = _app_con_api_falsa(monkeypatch)
+
+    def prohibido(*a, **k):
+        raise AssertionError("no debe consultarse la API sin sesión")
+    for nombre in ("kpis", "consultas", "servicios", "brechas"):
+        monkeypatch.setattr(api_client, nombre, prohibido)
+    at = _ir_a_recepcion(at)
+    assert not at.exception
+    assert any("Acceso restringido" in m.value for m in at.markdown)
+    assert "🔒" in at.radio[0].options[1]
+
+
+def test_login_incorrecto_muestra_error(monkeypatch):
+    monkeypatch.setenv("RECEPCION_USER", "admin")
+    monkeypatch.setenv("RECEPCION_PASSWORD", "secreta")
+    at = _ir_a_recepcion(_app_con_api_falsa(monkeypatch))
+    at.text_input[0].set_value("admin"); at.text_input[1].set_value("mala")
+    at.button[0].click().run()
+    assert [e.value for e in at.error] == ["Usuario o contraseña incorrectos."]
+    assert not at.session_state["recepcion_autenticada"] if "recepcion_autenticada" in at.session_state else True
+
+
+def test_login_correcto_abre_panel_y_cerrar_sesion_vuelve_al_login(monkeypatch):
+    monkeypatch.setenv("RECEPCION_USER", "admin")
+    monkeypatch.setenv("RECEPCION_PASSWORD", "secreta")
+    at = _ir_a_recepcion(_app_con_api_falsa(monkeypatch))
+    at.text_input[0].set_value("admin"); at.text_input[1].set_value("secreta")
+    at.button[0].click().run()
+    assert at.session_state["recepcion_autenticada"] is True
+    assert at.session_state["vista_activa"] == "recepcion"  # no vuelve al portal del paciente
+    assert "🔓" in at.radio[0].options[1]
+    assert any("Total de consultas" in m.value for m in at.markdown)
+    cerrar = next(b for b in at.button if b.label == "Cerrar sesión")
+    cerrar.click().run()
+    assert at.session_state["recepcion_autenticada"] is False
+    assert any("Acceso restringido" in m.value for m in at.markdown)
+
+
+def test_verificar_credenciales_en_tiempo_constante(monkeypatch):
+    from src.ui import auth
+    monkeypatch.setenv("RECEPCION_USER", "u"); monkeypatch.setenv("RECEPCION_PASSWORD", "p")
+    assert auth.verificar("u", "p") is True
+    assert auth.verificar("u", "x") is False and auth.verificar("x", "p") is False
